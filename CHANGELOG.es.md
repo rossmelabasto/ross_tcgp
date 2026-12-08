@@ -2,6 +2,14 @@
 
 Los cambios importantes del proyecto. Las versiones siguen [SemVer](https://semver.org/lang/es/).
 
+## [0.3.1] - 2026-12-08
+
+### Corregido
+- Las colecciones grandes (~1.200 cartas) ya no se traban a mitad del escaneo: un número de copias
+  tapado por la barra de abajo ya no impide unir las páginas, si la lista salta hacia atrás vuelve
+  a avanzar, y tras 8 intentos fallidos se detiene en vez de quedar en bucle, sin guardar un
+  escaneo incompleto.
+
 ## [0.3.0] - 2026-11-26
 
 ### Agregado

@@ -2,6 +2,13 @@
 
 All notable changes to this project. Versions follow [SemVer](https://semver.org/).
 
+## [0.3.1] - 2026-12-08
+
+### Fixed
+- Big collections (~1,200 cards) no longer get stuck mid-scan: a copy count cut by the bottom
+  bar no longer stops pages from joining, a list that jumps back is scrolled forward again, and
+  after 8 failed tries the scan stops instead of looping, without saving a partial snapshot.
+
 ## [0.3.0] - 2026-11-26
 
 ### Added

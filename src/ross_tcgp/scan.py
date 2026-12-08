@@ -115,7 +115,12 @@ def _same_row(a: Row, b: Row) -> bool:
     """
     if len(a) != len(b):
         return False
-    diff = sum(x.canonical_id != y.canonical_id or x.count != y.count for x, y in zip(a, b))
+    # An unreadable count (None, e.g. a badge cut by the bottom bar) matches any count.
+    diff = sum(
+        x.canonical_id != y.canonical_id
+        or (x.count is not None and y.count is not None and x.count != y.count)
+        for x, y in zip(a, b)
+    )
     return diff <= (1 if len(a) == 3 else 0)
 
 
@@ -129,6 +134,11 @@ def merge(acc: list[Row], page: list[Row]) -> int | None:
         return len(page)
     for k in range(min(len(acc), len(page)), 0, -1):
         if all(_same_row(acc[-k + i], page[i]) for i in range(k)):
+            # Fill counts that were unreadable on the previous page.
+            for i in range(k):
+                for x, y in zip(acc[-k + i], page[i]):
+                    if x.count is None and y.count is not None:
+                        x.count = y.count
             new = page[k:]
             acc.extend(new)
             return len(new)
@@ -147,6 +157,21 @@ def read_saved_pages(paths: list[Path], index: Index) -> ScanResult:
             result.stopped_because = f"{path.name} doesn't overlap the previous page"
     result.stopped_because = result.stopped_because or "all pages read"
     return result
+
+
+def _rows_behind(acc: list[Row], page: list[Row]) -> int:
+    """If the page's first row was already read, how many rows behind the end it is (else 0)."""
+    if not page:
+        return 0
+    for i in range(len(acc) - 1, -1, -1):
+        if _same_row(acc[i], page[0]):
+            return len(acc) - 1 - i
+    return 0
+
+
+def _row_pitch(img: Image.Image) -> int:
+    tops = sorted({s.box[1] for s in grid.find_slots(img)})
+    return int(np.median(np.diff(tops))) if len(tops) >= 2 else 0
 
 
 def scroll_to_top(device: Device, img: Image.Image, flings: int = 6) -> None:
@@ -179,6 +204,7 @@ def scan(
         scroll_to_top(device, img)
     w, h = img.size
     no_progress = 0
+    misses = 0
 
     while result.pages < max_pages:
         img, page = settled_page(device, index, templates)
@@ -191,9 +217,22 @@ def scan(
 
         added = merge(result.rows, page)
         if added is None:
-            # The drag went too far: go back half a page and try again.
-            device.drag(w // 2, int(h * 0.40), int(h * 0.65))
+            misses += 1
+            if misses > 8:
+                result.stopped_because = "lost track of the list (no overlap after 8 tries)"
+                break
+            behind = _rows_behind(result.rows, page)
+            if behind:
+                # The list jumped back (e.g. to the top): drag forward to where we were.
+                pitch = _row_pitch(img) or int(h * 0.2)
+                for _ in range(min(behind // 3 + 1, 6)):
+                    start = int(h * 0.85)
+                    device.drag(w // 2, start, max(start - pitch * 3, int(h * 0.12)))
+            else:
+                # The drag went too far: go back half a page and try again.
+                device.drag(w // 2, int(h * 0.40), int(h * 0.65))
             continue
+        misses = 0
         if progress:
             progress(result)
 

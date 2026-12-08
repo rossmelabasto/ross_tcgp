@@ -133,3 +133,18 @@ def test_export_tcg_tracker():
     owned = {r[0]: (r[3], r[7]) for r in rows}
     assert owned == {"A1-1": ("3", "TRUE"), "A4b-1": ("3", "TRUE"), "P-A-1": ("1", "TRUE"), "A1-2": ("0", "FALSE")}
     assert unknown == ["SP1--1"]
+
+
+def test_rows_behind_detects_a_jump_back():
+    from ross_tcgp.scan import _rows_behind
+
+    acc = [[e("a")], [e("b")], [e("c")], [e("d")]]
+    assert _rows_behind(acc, [[e("b")], [e("c")]]) == 2
+    assert _rows_behind(acc, [[e("z")]]) == 0
+
+
+def test_merge_tolerates_unreadable_counts():
+    acc = [[e("a"), e("b"), e("c")], [Entry("d", None, 1, .5), Entry("e", None, 1, .5), e("f", 4)]]
+    page = [[e("d", 5), e("e", 8), e("f", 4)], [e("g"), e("h"), e("i")]]
+    assert merge(acc, page) == 1
+    assert [x.count for x in acc[1]] == [5, 8, 4]

@@ -114,6 +114,9 @@ def cmd_scan(args) -> int:
     if not result.entries():
         print("No cards were read, so nothing was saved.")
         return 1
+    if result.stopped_because.startswith("lost track"):
+        print("The scan didn't reach the end of the list, so nothing was saved (run it again).")
+        return 1
 
     mode = "quick" if quick else "full"
     snap = collection.build_snapshot(
